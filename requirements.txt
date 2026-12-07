@@ -3,3 +3,5 @@ streamlit
 plotly
 reportlab
 kaleido==0.2.1
+
+python-pptx==1.0.2

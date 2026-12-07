@@ -142,3 +142,21 @@ La sección Exposición y concentración se presenta al final del PDF como cierr
 Pantalla y PDF comparten ocho KPI, en el mismo orden: Obligaciones emitidas; Ingresos recibidos; Egresos netos pagados; Proveedores por pagar; Obligaciones cubiertas; Créditos de vecinos; Concentración de la deuda; Caja comprometida con proveedores. Ingresos y egresos son globales y usan el mismo corte diario que la caja principal; se excluyen movimientos futuros y se conservan los reconocidos sin fecha con su observación. Egresos netos pagados invierte la suma firmada de Costos Pagado e incorpora sus reintegros, de modo que ingresos menos egresos netos coincide con caja actual. Los KPI de cobranza siguen los filtros de cartera.
 
 Caja comprometida = proveedores pendientes / caja actual; si la caja es cero, negativa o no está disponible se presenta —, pues el porcentaje no tiene una base positiva. Puede superar el 100% si los compromisos exceden la caja. Las tarjetas secundarias de pantalla reducen un 20% el tamaño de la cifra, el padding y la insignia, manteniendo cuatro columnas en escritorio y dos en móvil. El PDF muestra los ocho KPI en dos filas compactas; conserva la portada principal y Exposición y concentración como última página. Validación: 32 pruebas unitarias, seis vistas, filtros por parcela y PDF completo y filtrado.
+
+
+## Informe HTML para junta directiva
+
+El botón «Descargar informe de junta · HTML» está disponible en todas las secciones de `condominio.py`. Genera un archivo autónomo con el mismo `Snapshot` de la pantalla y su identificador de corte. Incluye resumen global, ingresos y egresos por año, evolución mensual, flujo neto acumulado del período, proveedores, compromisos y tablas con IDs y filas de origen. Plotly y los datos están incorporados para uso sin conexión.
+
+El corte financiero corresponde al día de descarga en America/Santiago. Los registros realizados con fechas posteriores se conservan para trazabilidad, pero se excluyen de la caja al corte. Los registros realizados sin fecha permanecen en caja y se presentan como «Sin fecha»; no se les inventa un año. Los importes ausentes no se sustituyen por cero.
+
+Egresos brutos y reintegros se muestran separados. Los compromisos operativos se toman del mismo saldo de proveedores de la aplicación: Costos con Estado No pagado cuando existe ese estado en la fuente, o el auxiliar histórico cuando no existe. El auxiliar se muestra como contraste y nunca se suma otra vez. Los controles originales conservan el alcance completo de la publicación y se distinguen de las cifras al corte diario.
+
+El selector de año modifica los indicadores de flujo, gráficos mensuales y registros del período. Los filtros de proveedor, centro y búsqueda de costos afectan solo el detalle de costos. Los indicadores globales y compromisos abiertos permanecen identificados como tales. El acumulado mensual parte en cero y no representa saldo bancario ni incorpora saldo inicial.
+
+
+## Paleta financiera y presentación para junta
+
+Control de obligaciones utiliza la paleta compartida `board_theme.py` (azul profundo, verde mineral, bronce, azul pizarra y burdeos tenue). La actualización cambia colores de indicadores, barras y líneas, conservando distribución, dimensiones, cifras y filtros. El informe HTML usa la misma paleta y conserva su estructura.
+
+La descarga principal antes ofrecida como PDF ahora genera un PowerPoint desde `board_data`, el mismo corte y los mismos criterios del HTML. Incluye 16 láminas ejecutivas, gráficos y tablas editables, y anexos completos de ingresos, costos, proveedores, controles y observaciones. Los anexos quedan fuera del avance normal de la presentación, pero son accesibles mediante el índice y los enlaces de retorno. IDs, importes y referencias se mantienen en tablas; los textos completos de los registros también se conservan en las notas de las láminas. La cantidad total de láminas depende del volumen de datos del corte.

@@ -689,6 +689,8 @@ def run_streamlit():
 
     from condominio_traceability import render_source_bar, render_sources
     render_source_bar(st, snapshot)
+    from board_report import render_board_download
+    render_board_download(st, snapshot)
     if selected_section == "Fuentes y control":
         render_sources(st, snapshot)
         return

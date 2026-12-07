@@ -5,6 +5,7 @@ import unicodedata
 from html import escape
 
 import pandas as pd
+from board_theme import recolor
 
 
 def _text(value):
@@ -96,9 +97,8 @@ def build_control(obligaciones, ingresos, propietarios, mantencion, proyectos, p
 
 def render_control(st, load, load_projects, urls, version, parse_money, prepared=None):
     from control_finance import analyze_portfolio, portfolio_table, financial_figures, cash_flow, cash_window, cash_figure, dashboard_headlines, dashboard_kpis, money, percent
-    from control_dashboard_pdf import build_dashboard_pdf
 
-    st.markdown(FINANCE_CSS, unsafe_allow_html=True)
+    st.markdown(recolor(FINANCE_CSS), unsafe_allow_html=True)
     st.markdown('<div class="fin-heading"><div class="fin-heading-icon">▤</div><div><div class="fin-eyebrow">LOS QUELTEHUES III / CONTROL FINANCIERO</div><h1>Control de obligaciones</h1><p>Cartera de cobros, aplicación de abonos y exposición por parcela.</p></div><span class="fin-heading-tag">CLP · SALDOS CONCILIADOS</span></div>',unsafe_allow_html=True)
     if prepared is not None:
         ledger, payments, annual, alerts, review = prepared.ledger, prepared.payments, prepared.annual, prepared.alerts, prepared.review
@@ -123,15 +123,21 @@ def render_control(st, load, load_projects, urls, version, parse_money, prepared
     global_money=lambda value:money(value) if value is not None else '—'
     report_description,report_download=st.columns([1.8,1.2],gap='large')
     try:
-        selected_order=st.session_state.get('finance_order','Mayor pendiente')
-        selected_cash=st.session_state.get('finance_cash_window','Últimos 12 meses de caja')
-        selected_trend=st.session_state.get('finance_window','Últimos 12 meses registrados')
-        cash_length=12 if selected_cash.startswith('Últimos 12') else 24 if selected_cash.startswith('Últimos 24') else 0
-        trend_length=12 if selected_trend.startswith('Últimos 12') else 24 if selected_trend.startswith('Últimos 24') else 0
-        pdf=build_dashboard_pdf(filtered,payments,prepared,{'Búsqueda':'Todas las parcelas','Concepto':'Todos','Estado':'Todos'},order=selected_order,cash_length=cash_length,trend_length=trend_length) if len(filtered) else b''
-        report_download.download_button('Descargar informe para compartir · PDF',pdf,'informe_obligaciones_condominio.pdf','application/pdf',key='control_pdf_download',type='primary',icon=':material/picture_as_pdf:',width='stretch',disabled=filtered.empty)
-        report_description.caption('Dashboard hasta conciliación y abonos · KPI, gráficos, panorama completo y flujo de caja global. Respeta el orden de la cartera y las ventanas temporales.')
-    except (ImportError,ValueError,RuntimeError) as exc:st.error(f'No fue posible preparar el informe: {exc}')
+        if prepared is not None:
+            from board_pptx import build_board_pptx
+            @st.cache_data(ttl=300,max_entries=3,show_spinner=False)
+            def _presentation(revision,as_of,report_version,_snapshot):
+                return build_board_pptx(_snapshot,as_of)
+            cut=headlines['as_of'].strftime('%Y-%m-%d')
+            pptx=_presentation(prepared.revision,cut,2,prepared)
+            report_download.download_button('Descargar informe para junta · PPT',pptx,
+                'Junta_Condominio_'+cut+'_'+prepared.revision+'.pptx',
+                'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                key='control_pptx_download',type='primary',icon=':material/slideshow:',width='stretch')
+            report_description.caption('Presentación para junta con la misma información del HTML: resumen ejecutivo, gráficos y anexos completos de movimientos, proveedores y controles.')
+        else:
+            report_description.caption('El PowerPoint requiere el corte completo de las fuentes de la aplicación.')
+    except (ImportError,ValueError,RuntimeError) as exc:st.error(f'No fue posible preparar el PowerPoint: {exc}')
     coverage=percent(m['coverage']) if m['base'] else '—'
     hero_items=[
         ('Caja al día de hoy',global_money(headlines['cash_today']),f'Global · movimientos Pagado al {headlines["as_of"]:%d/%m/%Y}'),
@@ -164,7 +170,7 @@ def render_control(st, load, load_projects, urls, version, parse_money, prepared
         if m['base']:st.plotly_chart(figures['coverage'],width='stretch',config=config,key='finance_coverage')
         else:st.info('La selección no tiene cargos positivos para calcular cobertura.')
         concepts=m['concepts']
-        rows=''.join(f'<tr><td><i style="background:{color}"></i>{escape(r.Concepto)}</td><td>{money(r.Pendiente)}</td><td>{percent(r.Cobertura) if r["Base de cobertura"] else "—"}</td></tr>' for (_,r),color in zip(concepts.iterrows(),['#7457ce','#df9635','#3279d5']*max(1,len(concepts))))
+        rows=''.join(f'<tr><td><i style="background:{recolor(color)}"></i>{escape(r.Concepto)}</td><td>{money(r.Pendiente)}</td><td>{percent(r.Cobertura) if r["Base de cobertura"] else "—"}</td></tr>' for (_,r),color in zip(concepts.iterrows(),['#7457ce','#df9635','#3279d5']*max(1,len(concepts))))
         st.markdown('<table class="fin-concept-table"><thead><tr><th>Concepto</th><th>Por cobrar</th><th>Cobertura</th></tr></thead><tbody>'+rows+'</tbody></table>',unsafe_allow_html=True)
     section('02','Panorama financiero por parcela','Cuenta consolidada, detalle del pendiente por concepto e indicadores de seguimiento.')
     a,b=st.columns([1,2])
@@ -197,7 +203,7 @@ def render_control(st, load, load_projects, urls, version, parse_money, prepared
                 st.plotly_chart(cash_figure(window),width='stretch',config=config,key='finance_cashflow')
                 st.markdown(f'<div class="fin-chart-insight"><b>{window["data"].Mes.iloc[0]} a {window["data"].Mes.iloc[-1]}:</b> flujo pagado {money(window["net"])} · pendientes registrados en la ventana {money(window["pending_window"])} · reintegros {money(window["refunds"])} · cobertura de egresos {percent(window["coverage"]) if window["coverage"] is not None else "—"}.</div>',unsafe_allow_html=True)
             else:st.info('Sin movimientos de caja fechados para graficar.')
-            st.caption('Caja pagada: apertura + ingresos + reintegros − egresos con Estado Pagado. Caja al pagar pendientes: caja pagada − Costos No pagado acumulados. La barra y línea moradas son un escenario según la fecha registrada; No pagado no acredita un pago. No se suma el auxiliar Deudas proveedores.')
+            st.caption('Caja pagada: apertura + ingresos + reintegros − egresos con Estado Pagado. Caja al pagar pendientes: caja pagada − Costos No pagado acumulados. La barra y línea de compromisos son un escenario según la fecha registrada; No pagado no acredita un pago. No se suma el auxiliar Deudas proveedores.')
             if flow.get('pending_undated',0):st.warning(f'Pendientes sin fecha: {money(flow["pending_undated"])}. Se muestran en el último punto del escenario sin asignarles una fecha de pago real.')
             if flow['undated_count']:st.warning(f'{flow["undated_count"]} movimientos con monto sin fecha están fuera del gráfico. Efecto neto: {money(flow["undated_net"])}.')
     else:st.info('El flujo de caja requiere los libros globales Ingresos y Costos de la publicación activa.')

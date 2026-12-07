@@ -1,8 +1,10 @@
 """Análisis de cartera: métricas, tablas y gráficos derivados del mismo saldo."""
 from html import escape
 import pandas as pd
+from board_theme import recolor,theme_figure
 
 COLORS={'Gastos comunes':'#7357d9','Proyecto':'#3279d5','Mantención':'#df9635'}
+COLORS={name:recolor(value) for name,value in COLORS.items()}
 
 
 def money(n):
@@ -121,7 +123,7 @@ def financial_figures(metrics,window=12):
         labels=[months[int(v[5:7])-1]+' '+v[:4] for v in series.Mes]
         step=max(1,(len(series)+7)//8)
         trend.update_xaxes(type='category',tickmode='array',tickvals=series.Mes.iloc[::step],ticktext=labels[::step])
-    return {'pareto':pareto,'coverage':coverage,'bridge':bridge,'trend':trend}
+    return {name:theme_figure(fig) for name,fig in {'pareto':pareto,'coverage':coverage,'bridge':bridge,'trend':trend}.items()}
 
 
 def cash_flow(snapshot):
@@ -187,7 +189,7 @@ def cash_figure(window):
     if has_pending:fig.add_trace(go.Scatter(x=d.Mes,y=d['Cierre tras pendientes'],name='Caja al pagar pendientes · escenario',yaxis='y2',mode='lines+markers',line=dict(color='#8b5ba9',width=2.6,dash='dash'),marker=dict(size=4),customdata=d['Reserva acumulada'],hovertemplate='%{x}<br>Compromisos acumulados: $%{customdata:,.0f}<br>Caja tras pago: $%{y:,.0f}<br>Escenario, no movimiento pagado<extra></extra>'))
     months=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];step=max(1,(len(d)+11)//12)
     fig.update_layout(height=430 if has_pending else 390,barmode='relative',bargap=.34,paper_bgcolor='white',plot_bgcolor='white',separators=',.',font=dict(family='Inter, Arial',size=11,color='#687c91'),margin=dict(l=8,r=35,t=65 if has_pending else 44,b=20),legend=dict(orientation='h',y=1.24 if has_pending else 1.14,x=0,traceorder='normal',font=dict(size=10)),xaxis=dict(type='category',tickmode='array',tickvals=d.Mes.iloc[::step],ticktext=[months[int(v[5:7])-1]+' '+v[:4] for v in d.Mes.iloc[::step]],showgrid=False),yaxis=dict(title='Egresos pagados y compromisos · CLP',gridcolor='#edf2f6',tickformat=',.2~s',zeroline=True,zerolinecolor='#bdcdd9'),yaxis2=dict(title='Caja pagada / escenario · CLP',overlaying='y',side='right',tickformat=',.2~s',showgrid=False),hovermode='x unified')
-    return fig
+    return theme_figure(fig)
 
 
 def dashboard_headlines(snapshot,portfolio,as_of=None):
@@ -220,7 +222,7 @@ def dashboard_kpis(portfolio,headlines):
     m=portfolio;h=headlines
     fmt=lambda value:money(value) if value is not None else '—'
     committed=percent(h['payables']/h['cash_today']) if h['payables'] is not None and h['cash_today'] is not None and h['cash_today']>0 else '—'
-    return [
+    items = [
         ('Obligaciones emitidas',money(m['charges']),'Según filtros · cargos con ajustes','#7457ce','OE'),
         ('Ingresos recibidos',fmt(h['income_today']),'Global · recibidos al corte de hoy','#16957f','IR'),
         ('Egresos netos pagados',fmt(h['expenses_today']),'Global · pagados menos reintegros','#d9803f','EP'),
@@ -230,3 +232,5 @@ def dashboard_kpis(portfolio,headlines):
         ('Concentración de la deuda',percent(m['top3']) if m['due'] else '—','Según filtros · tres mayores saldos','#7457ce','C3'),
         ('Caja comprometida con proveedores',committed,'Global · por pagar / caja actual','#b7474d','CC'),
     ]
+
+    return [(title,value,note,recolor(tone),icon) for title,value,note,tone,icon in items]
